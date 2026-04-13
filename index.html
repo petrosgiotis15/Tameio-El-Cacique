@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ταμείο El Cacique</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+:root {
+    --bg: linear-gradient(180deg, #f7f2ea 0%, #efe4d5 100%);
+    --panel: rgba(255, 252, 247, 0.94);
+    --panel-strong: #fffdf9;
+    --text: #2f241b;
+    --muted: #7a6a59;
+    --line: rgba(79, 57, 37, 0.12);
+    --accent: #c4662f;
+    --accent-2: #e7a15d;
+    --danger: #c43c3c;
+    --shadow: 0 20px 50px rgba(71, 47, 26, 0.12);
+}
+
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 24px;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+}
+.shell { max-width: 1100px; margin: 0 auto; }
+.hero {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+.hero-card, .panel, .stat {
+    background: var(--panel);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(10px);
+}
+.hero-card { padding: 28px; }
+.eyebrow {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(196, 102, 47, 0.12);
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+.hero h1 {
+    margin: 14px 0 10px;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    line-height: 1.05;
+}
+.hero p { margin: 0; color: var(--muted); font-size: 1.02rem; }
+.hero-side { padding: 22px; display: grid; gap: 14px; align-content: start; }
+.hero-note {
+    padding: 16px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(196, 102, 47, 0.12), rgba(231, 161, 93, 0.16));
+    border: 1px solid rgba(196, 102, 47, 0.1);
+}
+.hero-note strong, .mini-title { display: block; margin-bottom: 6px; }
+.hero-note span, .mini-copy { color: var(--muted); }
+.layout {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 18px;
+}
+.panel { padding: 22px; }
+.section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.section-head h2, .section-head h3 { margin: 0; font-size: 1.1rem; }
+.section-copy { margin: 4px 0 0; color: var(--muted); font-size: 0.94rem; }
+.status {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 0.94rem;
+    display: none;
+}
+.status.show { display: block; }
+.status.info { background: rgba(44, 123, 229, 0.1); color: #1f5ca9; }
+.status.success { background: rgba(33, 145, 81, 0.12); color: #19643b; }
+.status.error { background: rgba(196, 60, 60, 0.12); color: #8e2020; }
+.setup-box {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(255, 244, 231, 0.92);
+    border: 1px dashed rgba(196, 102, 47, 0.35);
+    color: var(--text);
+}
+.setup-box code {
+    background: rgba(196, 102, 47, 0.08);
+    padding: 2px 6px;
+    border-radius: 8px;
+}
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.field { display: grid; gap: 7px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 0.92rem; font-weight: 700; }
+input, select, button {
+    width: 100%;
+    font: inherit;
+    border-radius: 14px;
+}
+input, select {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--text);
+    padding: 12px 14px;
+    outline: none;
+}
+input:focus, select:focus {
+    border-color: rgba(196, 102, 47, 0.55);
+    box-shadow: 0 0 0 4px rgba(196, 102, 47, 0.12);
+}
+button {
+    border: none;
+    padding: 13px 16px;
+    font-weight: 700;
+    cursor: pointer;
+    color: white;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 12px 24px rgba(196, 102, 47, 0.22);
+}
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+}
+.stat { padding: 16px; }
+.stat span { display: block; color: var(--muted); font-size: 0.88rem; margin-bottom: 8px; }
+.stat strong { font-size: 1.32rem; }
+.toolbar { display: grid; gap: 8px; margin-bottom: 16px; }
+.chart-card {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--panel-strong);
+}
+.chart-title { margin: 0 0 12px; font-weight: 700; }
+.chart-wrap { position: relative; height: 280px; }
+.days-list { display: grid; gap: 10px; margin-top: 16px; }
+.day-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    cursor: pointer;
+}
+.day-item.active {
+    border-color: rgba(196, 102, 47, 0.55);
+    background: rgba(255, 245, 235, 0.95);
+}
+.day-date { font-weight: 700; }
+.day-total { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.details { min-height: 220px; }
+.hint { color: var(--muted); }
+.details-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.details-header h3 { margin: 0; font-size: 1.25rem; }
+.pill {
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(196, 102, 47, 0.12);
+    color: var(--accent);
+    font-weight: 700;
+}
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.detail-card {
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--panel-strong);
+    border: 1px solid var(--line);
+}
+.detail-card span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+}
+.detail-card strong { font-size: 1.05rem; }
+.delete-btn {
+    margin-top: 18px;
+    background: linear-gradient(135deg, var(--danger), #e26767);
+    box-shadow: none;
+}
+.empty {
+    padding: 18px;
+    border-radius: 18px;
+    border: 1px dashed rgba(122, 106, 89, 0.28);
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--muted);
+}
+@media (max-width: 860px) {
+    .hero, .layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    body { padding: 14px; }
+    .hero-card, .panel, .stat { border-radius: 20px; }
+    .hero-card, .panel { padding: 18px; }
+    .form-grid, .stats, .details-grid { grid-template-columns: 1fr; }
+    .day-item, .details-header { flex-direction: column; align-items: start; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+    <section class="hero">
+        <div class="hero-card">
+            <span class="eyebrow">El Cacique</span>
+            <h1>Ταμείο Εστιατορίου</h1>
+            <p>Online έκδοση για κοινή χρήση από κινητά και υπολογιστές, με κοινά δεδομένα από παντού.</p>
+        </div>
+        <div class="hero-card hero-side">
+            <div class="hero-note">
+                <strong>Χρήση από παντού</strong>
+                <span>Μόλις συνδεθεί με Supabase και ανέβει online, θα ανοίγει από όποιο κινητό ή υπολογιστή θέλεις.</span>
+            </div>
+            <div>
+                <strong class="mini-title">Αποθήκευση</strong>
+                <div class="mini-copy">Τα δεδομένα δεν μένουν πια τοπικά στο browser αλλά σε online βάση δεδομένων.</div>
+            </div>
+        </div>
+    </section>
+
+    <div class="layout">
+        <section class="panel">
+            <div class="section-head">
+                <div>
+                    <h2>Νέα Καταχώρηση</h2>
+                    <p class="section-copy">Συμπλήρωσε τα ποσά της ημέρας και αποθήκευσέ τα.</p>
+                </div>
+            </div>
+
+            <div id="status" class="status"></div>
+            <div id="setupNotice" class="setup-box" style="display:none;"></div>
+
+            <div class="form-grid">
+                <div class="field full">
+                    <label for="date">Ημερομηνία</label>
+                    <input type="date" id="date">
+                </div>
+                <div class="field">
+                    <label for="z">Ταμείο Ζ</label>
+                    <input type="number" id="z" placeholder="0" step="0.01">
+                </div>
+                <div class="field">
+                    <label for="pos">Κάρτα POS</label>
+                    <input type="number" id="pos" placeholder="0" step="0.01">
+                </div>
+                <div class="field">
+                    <label for="vat">ΦΠΑ</label>
+                    <input type="number" id="vat" placeholder="0" step="0.01">
+                </div>
+                <div class="field">
+                    <label for="delivery">Efood / Wolt</label>
+                    <input type="number" id="delivery" placeholder="0" step="0.01">
+                </div>
+                <div class="field">
+                    <label for="deposit">Κατάθεση Μετρητά</label>
+                    <input type="number" id="deposit" placeholder="0" step="0.01">
+                </div>
+                <div class="field">
+                    <label for="cash2">Μετρητά 2</label>
+                    <input type="number" id="cash2" placeholder="0" step="0.01">
+                </div>
+                <div class="field full">
+                    <label for="expenses">Έξοδα Ημέρας</label>
+                    <input type="number" id="expenses" placeholder="0" step="0.01">
+                </div>
+            </div>
+
+            <div style="margin-top:16px;">
+                <button id="saveButton" type="button">Αποθήκευση</button>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <span>Σύνολο μήνα</span>
+                    <strong id="monthTotal">0.00 €</strong>
+                </div>
+                <div class="stat">
+                    <span>Ημέρες μήνα</span>
+                    <strong id="monthDays">0</strong>
+                </div>
+                <div class="stat">
+                    <span>Μέσο σύνολο</span>
+                    <strong id="monthAverage">0.00 €</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="section-head">
+                <div>
+                    <h2>Μηνιαία Εικόνα</h2>
+                    <p class="section-copy">Διάλεξε μήνα και δες ημέρες, σύνολα και λεπτομέρειες.</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <label for="monthSelect">Μήνας</label>
+                <select id="monthSelect"></select>
+            </div>
+
+            <div class="chart-card">
+                <p class="chart-title">Διάγραμμα Ημερών</p>
+                <div class="chart-wrap">
+                    <canvas id="chart"></canvas>
+                </div>
+            </div>
+
+            <div style="margin-top:18px;">
+                <div class="section-head">
+                    <h3>Ημέρες</h3>
+                </div>
+                <div id="daysList" class="days-list"></div>
+            </div>
+        </section>
+    </div>
+
+    <section class="panel" style="margin-top:18px;">
+        <div class="section-head">
+            <div>
+                <h2>Αναλυτικά Ημέρας</h2>
+                <p class="section-copy">Πάτησε πάνω σε μια ημέρα για να εμφανιστούν όλα τα ποσά.</p>
+            </div>
+        </div>
+        <div id="details" class="details">
+            <div class="empty">Κάνε κλικ σε μια ημέρα από τη λίστα για να δεις αναλυτικά τα στοιχεία της.</div>
+        </div>
+    </section>
+</div>
+
+<script>
+const config = window.APP_CONFIG || {};
+const hasSupabaseConfig = Boolean(config.supabaseUrl && config.supabaseAnonKey);
+const supabaseClient = hasSupabaseConfig
+    ? window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey)
+    : null;
+
+const state = {
+    data: [],
+    selectedEntryId: null,
+    chart: null
+};
+
+const els = {
+    date: document.getElementById("date"),
+    z: document.getElementById("z"),
+    pos: document.getElementById("pos"),
+    vat: document.getElementById("vat"),
+    delivery: document.getElementById("delivery"),
+    deposit: document.getElementById("deposit"),
+    cash2: document.getElementById("cash2"),
+    expenses: document.getElementById("expenses"),
+    saveButton: document.getElementById("saveButton"),
+    monthSelect: document.getElementById("monthSelect"),
+    monthTotal: document.getElementById("monthTotal"),
+    monthDays: document.getElementById("monthDays"),
+    monthAverage: document.getElementById("monthAverage"),
+    daysList: document.getElementById("daysList"),
+    details: document.getElementById("details"),
+    status: document.getElementById("status"),
+    chart: document.getElementById("chart"),
+    setupNotice: document.getElementById("setupNotice")
+};
+
+function setInteractiveEnabled(enabled) {
+    [
+        els.date,
+        els.z,
+        els.pos,
+        els.vat,
+        els.delivery,
+        els.deposit,
+        els.cash2,
+        els.expenses,
+        els.saveButton,
+        els.monthSelect
+    ].forEach((element) => {
+        element.disabled = !enabled;
+    });
+}
+
+function calculateTotal(d) {
+    return d.z + d.pos + d.deposit + d.cash2 - d.expenses - d.vat;
+}
+
+function formatCurrency(value) {
+    return `${Number(value).toFixed(2)} €`;
+}
+
+function showStatus(message, type = "info") {
+    els.status.textContent = message;
+    els.status.className = `status show ${type}`;
+}
+
+function clearStatus() {
+    els.status.textContent = "";
+    els.status.className = "status";
+}
+
+function clearForm() {
+    ["z", "pos", "vat", "delivery", "deposit", "cash2", "expenses"].forEach((id) => {
+        els[id].value = "";
+    });
+}
+
+function normalizeEntry(entry) {
+    return {
+        id: entry.id,
+        date: entry.entry_date,
+        z: Number(entry.z) || 0,
+        pos: Number(entry.pos) || 0,
+        vat: Number(entry.vat) || 0,
+        delivery: Number(entry.delivery) || 0,
+        deposit: Number(entry.deposit) || 0,
+        cash2: Number(entry.cash2) || 0,
+        expenses: Number(entry.expenses) || 0
+    };
+}
+
+async function refreshData(preferredMonth) {
+    const { data, error } = await supabaseClient
+        .from("restaurant_entries")
+        .select("id, entry_date, z, pos, vat, delivery, deposit, cash2, expenses")
+        .order("entry_date", { ascending: true });
+
+    if (error) {
+        throw error;
+    }
+
+    state.data = (data || []).map(normalizeEntry);
+    populateMonths(preferredMonth);
+    loadMonth();
+}
+
+function populateMonths(selectedMonth) {
+    const months = [...new Set(state.data.map((d) => d.date.slice(0, 7)))].sort();
+    els.monthSelect.innerHTML = "";
+
+    if (!months.length) {
+        els.monthSelect.innerHTML = '<option value="">Δεν υπάρχουν δεδομένα</option>';
+        els.monthTotal.textContent = "0.00 €";
+        els.monthDays.textContent = "0";
+        els.monthAverage.textContent = "0.00 €";
+        els.daysList.innerHTML = '<div class="empty">Δεν υπάρχουν αποθηκευμένες ημέρες.</div>';
+        els.details.innerHTML = '<div class="empty">Δεν υπάρχουν αποθηκευμένες ημέρες.</div>';
+        drawChart([], []);
+        return;
+    }
+
+    months.forEach((month) => {
+        const option = document.createElement("option");
+        option.value = month;
+        option.textContent = month;
+        els.monthSelect.appendChild(option);
+    });
+
+    if (selectedMonth && months.includes(selectedMonth)) {
+        els.monthSelect.value = selectedMonth;
+    } else if (!els.monthSelect.value || !months.includes(els.monthSelect.value)) {
+        els.monthSelect.value = months[months.length - 1];
+    }
+}
+
+function renderStats(filtered) {
+    const total = filtered.reduce((sum, item) => sum + calculateTotal(item), 0);
+    const average = filtered.length ? total / filtered.length : 0;
+
+    els.monthTotal.textContent = formatCurrency(total);
+    els.monthDays.textContent = String(filtered.length);
+    els.monthAverage.textContent = formatCurrency(average);
+}
+
+function loadMonth() {
+    const month = els.monthSelect.value;
+    const filtered = state.data.filter((d) => d.date.startsWith(month));
+
+    renderStats(filtered);
+
+    const labels = [];
+    const totals = [];
+    let listHTML = "";
+
+    filtered.forEach((entry) => {
+        const total = calculateTotal(entry);
+        labels.push(entry.date);
+        totals.push(total);
+
+        const activeClass = entry.id === state.selectedEntryId ? " active" : "";
+        listHTML += `<div class="day-item${activeClass}" data-id="${entry.id}">
+            <div>
+                <div class="day-date">${entry.date}</div>
+                <div class="hint">Πάτησε για αναλυτικά στοιχεία</div>
+            </div>
+            <div class="day-total">${formatCurrency(total)}</div>
+        </div>`;
+    });
+
+    els.daysList.innerHTML = listHTML || '<div class="empty">Δεν υπάρχουν ημέρες για αυτόν τον μήνα.</div>';
+
+    if (state.selectedEntryId && !filtered.some((d) => d.id === state.selectedEntryId)) {
+        state.selectedEntryId = null;
+        els.details.innerHTML = '<div class="empty">Κάνε κλικ σε μια ημέρα από τη λίστα για να δεις αναλυτικά τα στοιχεία της.</div>';
+    }
+
+    drawChart(labels, totals);
+}
+
+function showDetails(id) {
+    const entry = state.data.find((item) => item.id === id);
+    if (!entry) {
+        els.details.innerHTML = '<div class="empty">Η συγκεκριμένη ημέρα δεν βρέθηκε.</div>';
+        return;
+    }
+
+    state.selectedEntryId = id;
+    loadMonth();
+
+    els.details.innerHTML = `
+        <div class="details-header">
+            <div>
+                <h3>${entry.date}</h3>
+                <div class="hint">Αναλυτική εικόνα της ημέρας</div>
+            </div>
+            <div class="pill">${formatCurrency(calculateTotal(entry))}</div>
+        </div>
+        <div class="details-grid">
+            <div class="detail-card"><span>Ταμείο Ζ</span><strong>${formatCurrency(entry.z)}</strong></div>
+            <div class="detail-card"><span>Κάρτα POS</span><strong>${formatCurrency(entry.pos)}</strong></div>
+            <div class="detail-card"><span>ΦΠΑ</span><strong>${formatCurrency(entry.vat)}</strong></div>
+            <div class="detail-card"><span>Efood / Wolt</span><strong>${formatCurrency(entry.delivery)}</strong></div>
+            <div class="detail-card"><span>Κατάθεση Μετρητά</span><strong>${formatCurrency(entry.deposit)}</strong></div>
+            <div class="detail-card"><span>Μετρητά 2</span><strong>${formatCurrency(entry.cash2)}</strong></div>
+            <div class="detail-card"><span>Έξοδα Ημέρας</span><strong>${formatCurrency(entry.expenses)}</strong></div>
+            <div class="detail-card"><span>Καθαρό Σύνολο</span><strong>${formatCurrency(calculateTotal(entry))}</strong></div>
+        </div>
+        <button class="delete-btn" type="button" data-delete-id="${entry.id}">Διαγραφή Ημέρας</button>
+    `;
+}
+
+async function saveData() {
+    clearStatus();
+
+    const payload = {
+        entry_date: els.date.value,
+        z: Number(els.z.value) || 0,
+        pos: Number(els.pos.value) || 0,
+        vat: Number(els.vat.value) || 0,
+        delivery: Number(els.delivery.value) || 0,
+        deposit: Number(els.deposit.value) || 0,
+        cash2: Number(els.cash2.value) || 0,
+        expenses: Number(els.expenses.value) || 0
+    };
+
+    if (!payload.entry_date) {
+        showStatus("Βάλε ημερομηνία.", "error");
+        return;
+    }
+
+    try {
+        const { data, error } = await supabaseClient
+            .from("restaurant_entries")
+            .insert(payload)
+            .select("id, entry_date, z, pos, vat, delivery, deposit, cash2, expenses")
+            .single();
+
+        if (error) {
+            throw error;
+        }
+
+        const entry = normalizeEntry(data);
+        clearForm();
+        await refreshData(entry.date.slice(0, 7));
+        showDetails(entry.id);
+        showStatus("Η ημέρα αποθηκεύτηκε.", "success");
+    } catch (error) {
+        const message = error.code === "23505"
+            ? "Υπάρχει ήδη καταχώρηση για αυτή την ημερομηνία."
+            : (error.message || "Κάτι πήγε στραβά.");
+        showStatus(message, "error");
+    }
+}
+
+async function deleteDay(id) {
+    if (!confirm("Σίγουρα θες διαγραφή;")) {
+        return;
+    }
+
+    try {
+        const { error } = await supabaseClient
+            .from("restaurant_entries")
+            .delete()
+            .eq("id", id);
+
+        if (error) {
+            throw error;
+        }
+
+        state.selectedEntryId = null;
+        els.details.innerHTML = '<div class="empty">Η ημέρα διαγράφηκε. Επίλεξε άλλη ημέρα αν θέλεις.</div>';
+        await refreshData(els.monthSelect.value);
+        showStatus("Η ημέρα διαγράφηκε.", "success");
+    } catch (error) {
+        showStatus(error.message || "Κάτι πήγε στραβά.", "error");
+    }
+}
+
+function drawChart(labels, values) {
+    if (state.chart) {
+        state.chart.destroy();
+    }
+
+    state.chart = new Chart(els.chart, {
+        type: "line",
+        data: {
+            labels,
+            datasets: [{
+                label: "Τζίρος Ημέρας",
+                data: values,
+                borderColor: "#c4662f",
+                backgroundColor: "rgba(196, 102, 47, 0.16)",
+                pointBackgroundColor: "#c4662f",
+                pointBorderColor: "#fff",
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        color: "rgba(47, 36, 27, 0.08)"
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+
+function showSetupMessage() {
+    els.setupNotice.style.display = "block";
+    els.setupNotice.innerHTML = `
+        Για να δουλέψει online χρειάζεται σύνδεση με Supabase.
+        Βάλε τα στοιχεία σου στο <code>public/config.js</code> και τρέξε το SQL από το <code>supabase/schema.sql</code>.
+    `;
+    setInteractiveEnabled(false);
+    els.daysList.innerHTML = '<div class="empty">Η online βάση δεν έχει ρυθμιστεί ακόμα.</div>';
+    els.details.innerHTML = '<div class="empty">Συμπλήρωσε πρώτα το Supabase config για να εμφανιστούν τα δεδομένα.</div>';
+    drawChart([], []);
+}
+
+els.saveButton.addEventListener("click", saveData);
+els.monthSelect.addEventListener("change", () => {
+    state.selectedEntryId = null;
+    loadMonth();
+    els.details.innerHTML = '<div class="empty">Κάνε κλικ σε μια ημέρα από τη λίστα για να δεις αναλυτικά τα στοιχεία της.</div>';
+});
+els.daysList.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-id]");
+    if (row) {
+        showDetails(row.dataset.id);
+    }
+});
+els.details.addEventListener("click", (event) => {
+    const deleteButton = event.target.closest("[data-delete-id]");
+    if (deleteButton) {
+        deleteDay(deleteButton.dataset.deleteId);
+    }
+});
+
+if (!hasSupabaseConfig) {
+    showSetupMessage();
+} else {
+    setInteractiveEnabled(true);
+    refreshData().catch((error) => {
+        showStatus(error.message || "Αποτυχία φόρτωσης δεδομένων.", "error");
+    });
+}
+</script>
+</body>
+</html>
